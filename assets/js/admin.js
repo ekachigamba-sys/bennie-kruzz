@@ -67,7 +67,14 @@
      Small helpers
   --------------------------------------------------------------------- */
   function api(path, options) {
-    return BC.api(path, options);
+    return BC.api(path, options).catch(function (err) {
+      if (err.status === 401 && state.user) {
+        state.user = null;
+        state.polling = false;
+        showAuth("login");
+      }
+      throw err;
+    });
   }
 
   function icon(name, size) {
@@ -166,6 +173,8 @@
             '<input class="input" id="setupName" autocomplete="name" value="Benson Kasawa" required></div>' +
           '<div class="field"><label for="setupEmail">Email address</label>' +
             '<input class="input" id="setupEmail" type="email" autocomplete="email" placeholder="benniekruz@gmail.com" required></div>' +
+          '<div class="field"><label for="setupToken">Owner setup key</label>' +
+            '<input class="input" id="setupToken" autocomplete="off" placeholder="Use the key from the server host"></div>' +
           '<div class="field"><label for="setupPassword">Password</label>' +
             '<input class="input" id="setupPassword" type="password" autocomplete="new-password" minlength="8" placeholder="At least 8 characters" required></div>' +
           '<div class="field"><label for="setupConfirm">Confirm password</label>' +
@@ -224,6 +233,7 @@
     var button = document.getElementById("setupSubmit");
     var name = document.getElementById("setupName").value.trim();
     var email = document.getElementById("setupEmail").value.trim();
+    var setupToken = document.getElementById("setupToken").value.trim();
     var password = document.getElementById("setupPassword").value;
     var confirm = document.getElementById("setupConfirm").value;
     if (name.length < 2) { BC.setFormError("authError", "Enter the owner’s full name."); return; }
@@ -233,7 +243,7 @@
     button.disabled = true;
     button.textContent = "Creating account…";
     try {
-      var result = await api("/api/auth/owner", { method: "POST", body: { name: name, email: email, password: password } });
+      var result = await api("/api/auth/owner", { method: "POST", body: { name: name, email: email, password: password, setupToken: setupToken } });
       enterPortal(result.user);
     } catch (err) {
       BC.setFormError("authError", err.message);
@@ -619,8 +629,9 @@
     var payment = booking.payment;
     var photos = (booking.photos || []).map(function (file) {
       var name = file.split("/").pop();
-      return '<a href="/api/uploads/bookings/' + encodeURIComponent(name) + '" target="_blank" rel="noopener" title="Open photo">' +
-        '<img src="/api/uploads/bookings/' + encodeURIComponent(name) + '" alt="Customer photo" loading="lazy"></a>';
+      var photoUrl = BC.apiUrl("/api/uploads/bookings/" + encodeURIComponent(name));
+      return '<a href="' + photoUrl + '" target="_blank" rel="noopener" title="Open photo">' +
+        '<img src="' + photoUrl + '" alt="Customer photo" loading="lazy"></a>';
     }).join("");
 
     var paymentHtml = "";
@@ -854,9 +865,9 @@
             '<div class="card-panel-head"><h2>Reports</h2></div>' +
             '<p class="small muted">Download a spreadsheet for your records or a full JSON backup of the business.</p>' +
             '<div class="export-row">' +
-              '<a class="btn btn-outline btn-sm" href="/api/admin/export/bookings.csv" download>' + icon("download", 14) + " Bookings CSV</a>" +
-              '<a class="btn btn-outline btn-sm" href="/api/admin/export/payments.csv" download>' + icon("download", 14) + " Payments CSV</a>" +
-              '<a class="btn btn-dark btn-sm" href="/api/admin/export/backup.json" download>' + icon("download", 14) + " JSON backup</a>" +
+              '<button class="btn btn-outline btn-sm" type="button" data-export="/api/admin/export/bookings.csv" data-filename="bookings.csv">' + icon("download", 14) + " Bookings CSV</button>" +
+              '<button class="btn btn-outline btn-sm" type="button" data-export="/api/admin/export/payments.csv" data-filename="payments.csv">' + icon("download", 14) + " Payments CSV</button>" +
+              '<button class="btn btn-dark btn-sm" type="button" data-export="/api/admin/export/backup.json" data-filename="bennie-backup.json">' + icon("download", 14) + " JSON backup</button>" +
             "</div>" +
           "</div>" +
         "</div>" +
@@ -1001,7 +1012,7 @@
   }
 
   function portfolioSrc(item) {
-    return "/api/uploads/portfolio/" + encodeURIComponent(String(item.filename || "").split("/").pop());
+    return BC.apiUrl("/api/uploads/portfolio/" + encodeURIComponent(String(item.filename || "").split("/").pop()));
   }
 
   function renderPortfolio() {
@@ -1125,8 +1136,9 @@
 
     var list = reviews.length ? reviews.map(function (review) {
       var photos = (review.photos || []).map(function (file) {
-        return '<a href="/api/uploads/reviews/' + encodeURIComponent(file.split("/").pop()) + '" target="_blank" rel="noopener">' +
-          '<img src="/api/uploads/reviews/' + encodeURIComponent(file.split("/").pop()) + '" alt="Review photo" loading="lazy"></a>';
+        var photoUrl = BC.apiUrl("/api/uploads/reviews/" + encodeURIComponent(file.split("/").pop()));
+        return '<a href="' + photoUrl + '" target="_blank" rel="noopener">' +
+          '<img src="' + photoUrl + '" alt="Review photo" loading="lazy"></a>';
       }).join("");
       return '' +
         '<article class="review-admin-card">' +
@@ -1239,6 +1251,13 @@
      Wiring
   --------------------------------------------------------------------- */
   function wireStatic() {
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest("button[data-export]");
+      if (!button) return;
+      BC.downloadFile(button.getAttribute("data-export"), button.getAttribute("data-filename"))
+        .catch(function (err) { BC.toast(err.message, "error"); });
+    });
+
     document.getElementById("adminNav").addEventListener("click", function (event) {
       var button = event.target.closest("button[data-view]");
       if (button) setView(button.getAttribute("data-view"));

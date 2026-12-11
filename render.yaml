@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: bennie-kruzz-api-ekachigamba
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 26.2.0
+      - key: HOST
+        value: 0.0.0.0
+      - key: BENNIE_DB
+        value: /tmp/bennie.db
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://ekachigamba-sys.github.io
+      - key: OWNER_SETUP_TOKEN
+        generateValue: true
+      - key: PAYMENTS_PROVIDER
+        value: mock

@@ -911,6 +911,25 @@ body.admin-body {
 }
 
 @media (max-width: 640px) {
+  .admin-side {
+    padding: 10px 12px 8px;
+    gap: 8px;
+  }
+  .admin-brand { display: none; }
+  .admin-nav { padding: 0 0 6px; scrollbar-width: thin; }
+  .admin-nav button { min-height: 38px; padding: 8px 10px; }
+  .admin-side-foot {
+    padding-top: 6px;
+    flex-wrap: nowrap;
+  }
+  .owner-chip {
+    max-width: 55%;
+  }
+  .owner-chip strong,
+  .owner-chip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .side-link { margin-left: auto; }
+  .side-link,
+  .admin-side-foot button { min-height: 36px; }
   .admin-top { padding: 14px 16px; }
   .admin-content { padding: 14px 14px 50px; }
   .stats-grid { grid-template-columns: 1fr; }

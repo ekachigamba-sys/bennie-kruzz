@@ -67,6 +67,10 @@ function parseCookies(req) {
 }
 
 function sessionToken(req) {
+  const authorization = String(req.headers.authorization || "");
+  const bearer = authorization.match(/^Bearer\s+([a-f0-9]{64})$/i);
+  if (bearer) return bearer[1];
+  if (/^Bearer\b/i.test(authorization)) return null;
   return parseCookies(req)[SESSION_COOKIE] || null;
 }
 

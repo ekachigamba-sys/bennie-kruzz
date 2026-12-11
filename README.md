@@ -31,6 +31,12 @@ Then browse to `http://<this-computer-ip>:4180`.
 
 > **XAMPP / Apache:** the project lives under `htdocs`, but Apache can only serve the static files. The API, database, booking, payments and owner portal all need Node. Always use the Node URL above for the real app.
 
+### GitHub Pages dashboard with Render API
+
+GitHub Pages serves the static dashboard but cannot run its Node.js API. The `render.yaml` Blueprint defines a free Render API service, and the GitHub Pages origin is allowlisted for API access. Create the Blueprint in Render from this repository, then set the Render service's public URL in `API_BASE_URL` in `assets/js/common.js` if Render assigns a different hostname. Render generates an `OWNER_SETUP_TOKEN`; retrieve it from the service's environment settings and enter it when creating the first owner account.
+
+The free service stores its SQLite database under `/tmp`; its data and uploads are temporary and can be lost when the service restarts or redeploys. Use this setup only for demos with mock payments, never for real customer or booking data. Browser sign-in to the cross-origin API uses a bearer token in session storage.
+
 ### First run
 
 1. Open `/admin.html`.

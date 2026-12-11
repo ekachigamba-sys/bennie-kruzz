@@ -14,6 +14,10 @@
     email: "benniekruz@gmail.com",
     whatsappText: "Hello Bennie Cruzz, I need a handyman service."
   };
+  var API_BASE_URL = window.location.hostname === "ekachigamba-sys.github.io"
+    ? "https://bennie-kruzz-api-ekachigamba.onrender.com"
+    : "";
+  var SESSION_TOKEN_KEY = "bennie_session_token";
 
   var ICONS = {
     wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18v3h3l6.3-6.3a4 4 0 0 0 5.4-5.4l-2.2 2.2-2.5-.6-.6-2.5 2.3-2.1Z"/>',
@@ -79,13 +83,15 @@
   async function api(path, options) {
     var opts = options || {};
     var init = { method: opts.method || "GET", headers: {}, credentials: "same-origin" };
+    var sessionToken = window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (sessionToken) init.headers.Authorization = "Bearer " + sessionToken;
     if (opts.body !== undefined) {
       init.headers["Content-Type"] = "application/json";
       init.body = JSON.stringify(opts.body);
     }
     var response;
     try {
-      response = await fetch(path, init);
+      response = await fetch(API_BASE_URL + path, init);
     } catch (err) {
       var offline = new Error("Could not reach the server. Check your connection and try again.");
       offline.status = 0;
@@ -94,11 +100,51 @@
     var data = null;
     try { data = await response.json(); } catch (err) { data = null; }
     if (!response.ok) {
+      if (response.status === 401) window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
       var failure = new Error((data && data.error) || "Something went wrong. Please try again.");
       failure.status = response.status;
       throw failure;
     }
+    if (data && data.token) window.sessionStorage.setItem(SESSION_TOKEN_KEY, data.token);
+    if (/\/api\/auth\/logout(?:\?|$)/.test(path)) window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
     return data;
+  }
+
+  function apiUrl(path) {
+    return API_BASE_URL + path;
+  }
+
+  async function downloadFile(path, filename) {
+    var headers = {};
+    var sessionToken = window.sessionStorage.getItem(SESSION_TOKEN_KEY);
+    if (sessionToken) headers.Authorization = "Bearer " + sessionToken;
+
+    var response;
+    try {
+      response = await fetch(apiUrl(path), { headers: headers, credentials: "same-origin" });
+    } catch (err) {
+      var offline = new Error("Could not reach the server. Check your connection and try again.");
+      offline.status = 0;
+      throw offline;
+    }
+
+    if (!response.ok) {
+      if (response.status === 401) window.sessionStorage.removeItem(SESSION_TOKEN_KEY);
+      var data = null;
+      try { data = await response.json(); } catch (err) { data = null; }
+      var failure = new Error((data && data.error) || "The download could not be created.");
+      failure.status = response.status;
+      throw failure;
+    }
+
+    var link = document.createElement("a");
+    var objectUrl = URL.createObjectURL(await response.blob());
+    link.href = objectUrl;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(function () { URL.revokeObjectURL(objectUrl); }, 1000);
   }
 
   function money(value) {
@@ -395,6 +441,8 @@
     icon: icon,
     escapeHtml: escapeHtml,
     api: api,
+    apiUrl: apiUrl,
+    downloadFile: downloadFile,
     money: money,
     parseDate: parseDate,
     prettyDate: prettyDate,

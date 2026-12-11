@@ -182,6 +182,28 @@ function download(res, type, filename, body) {
   res.end(body);
 }
 
+function allowApiOrigin(req, res) {
+  const origin = req.headers.origin;
+  if (!origin) return true;
+
+  const allowedOrigins = new Set(
+    String(process.env.CORS_ALLOWED_ORIGINS || "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+  );
+  const forwardedProto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
+  const sameOrigin = req.headers.host && origin === forwardedProto + "://" + req.headers.host;
+  if (!sameOrigin && !allowedOrigins.has(origin)) return false;
+
+  res.setHeader("Access-Control-Allow-Origin", origin);
+  res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.setHeader("Access-Control-Max-Age", "600");
+  res.setHeader("Vary", "Origin");
+  return true;
+}
+
 /* --------------------------------------------------------------------------
    Notifications raised by booking and payment events
 -------------------------------------------------------------------------- */
@@ -258,7 +280,7 @@ async function handleApi(req, res, parsed) {
     const token = auth.createSession(db, user.id);
     auth.setSessionCookie(res, token);
     dbModule.logActivity(db, user.name, "Customer account created");
-    sendJSON(res, 201, { user: dbModule.publicUser(user) });
+    sendJSON(res, 201, { user: dbModule.publicUser(user), token: token });
     return;
   }
 
@@ -270,6 +292,10 @@ async function handleApi(req, res, parsed) {
       return;
     }
     const body = await readBody(req);
+    if (process.env.OWNER_SETUP_TOKEN && String(body.setupToken || "") !== process.env.OWNER_SETUP_TOKEN) {
+      sendError(res, 403, "The owner setup key is missing or incorrect.");
+      return;
+    }
     const name = String(body.name || "").trim();
     const email = String(body.email || "").trim().toLowerCase();
     const password = String(body.password || "");
@@ -281,7 +307,7 @@ async function handleApi(req, res, parsed) {
     const token = auth.createSession(db, user.id);
     auth.setSessionCookie(res, token);
     dbModule.logActivity(db, name, "Owner account created");
-    sendJSON(res, 201, { user: dbModule.publicUser(user) });
+    sendJSON(res, 201, { user: dbModule.publicUser(user), token: token });
     return;
   }
 
@@ -298,7 +324,7 @@ async function handleApi(req, res, parsed) {
     const token = auth.createSession(db, row.id);
     auth.setSessionCookie(res, token);
     dbModule.logActivity(db, row.name, "Signed in");
-    sendJSON(res, 200, { user: dbModule.publicUser(user) });
+    sendJSON(res, 200, { user: dbModule.publicUser(user), token: token });
     return;
   }
 
@@ -345,6 +371,7 @@ async function handleApi(req, res, parsed) {
     const body = await readBody(req, PHOTO_BODY);
     let user = auth.userFromRequest(db, req);
     let accountCreated = false;
+    let sessionToken = null;
 
     /* Optional inline account creation for first-time customers. */
     if (!user && body.password && String(body.password).length >= 8) {
@@ -360,7 +387,8 @@ async function handleApi(req, res, parsed) {
           passwordHash: hash,
           role: "customer"
         });
-        auth.setSessionCookie(res, auth.createSession(db, created.id));
+        sessionToken = auth.createSession(db, created.id);
+        auth.setSessionCookie(res, sessionToken);
         user = dbModule.publicUser(created);
         accountCreated = true;
         dbModule.logActivity(db, created.name, "Customer account created while booking");
@@ -399,6 +427,7 @@ async function handleApi(req, res, parsed) {
       paymentMode: payments.isMock ? "mock" : "flutterwave",
       paymentError: paymentError,
       accountCreated: accountCreated,
+      token: sessionToken,
       signedIn: !!user
     });
     return;
@@ -833,6 +862,16 @@ const server = http.createServer(async (req, res) => {
   const parsed = new URL(req.url || "/", "http://" + (req.headers.host || "localhost"));
   try {
     if (parsed.pathname.startsWith("/api/")) {
+      if (!allowApiOrigin(req, res)) {
+        sendError(res, 403, "This website is not allowed to use the API.");
+        return;
+      }
+      if (req.method === "OPTIONS") {
+        securityHeaders(res);
+        res.writeHead(204);
+        res.end();
+        return;
+      }
       await handleApi(req, res, parsed);
       return;
     }
