@@ -14,9 +14,25 @@
     email: "benniekruz@gmail.com",
     whatsappText: "Hello Bennie Cruzz, I need a handyman service."
   };
-  var API_BASE_URL = window.location.hostname === "ekachigamba-sys.github.io"
-    ? "https://bennie-kruzz-api-ekachigamba.onrender.com"
-    : "";
+  function resolveApiBase() {
+    var host = window.location.hostname;
+    if (host === "ekachigamba-sys.github.io") {
+      return "https://bennie-kruzz-api-ekachigamba.onrender.com";
+    }
+    // The Node app serves the pages and API from the same origin.
+    if (window.location.port === "4180" || host === "bennie-kruzz-api-ekachigamba.onrender.com") {
+      return "";
+    }
+    // Static copies served by Apache/XAMPP (or a phone on the LAN) talk to the Node API.
+    var loopback = host === "localhost" || host === "127.0.0.1" || host === "::1" || host === "[::1]";
+    var privateLan = /^10\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || /\.local$/i.test(host);
+    if (loopback || privateLan) {
+      return window.location.protocol + "//" + host + ":4180";
+    }
+    return "";
+  }
+  var API_BASE_URL = resolveApiBase();
   var SESSION_TOKEN_KEY = "bennie_session_token";
 
   var ICONS = {

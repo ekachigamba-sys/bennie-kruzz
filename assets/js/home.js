@@ -10,8 +10,8 @@
      Live services from the database replace this list whenever the API responds. */
   var FALLBACK_SERVICES = [
     {
-      id: "leak-repairs", name: "Fixing leaks", icon: "droplet",
-      description: "Dripping taps, burst pipes, toilet and tank leaks — found and fixed properly, with the right parts.",
+      id: "leak-repairs", name: "Plumbing", icon: "droplet",
+      description: "Dripping taps, burst pipes, toilet and tank leaks - found and fixed properly, with the right parts.",
       baseRate: 450, requiresQuote: false
     },
     {
@@ -21,7 +21,7 @@
     },
     {
       id: "carpentry", name: "Carpentry", icon: "hammer",
-      description: "Doors, hinges, shelves, wardrobe fixes and custom woodwork built to last.",
+      description: "Doors, hinges, shelves, wardrobe fixes and custom woodwork built to last. Kitchen Cabinet Installation, Wardrobes and Closet Making, Bedroom Furniture Making, Doors and Door Frames, Window Frames and Fittings, Wooden Flooring, Ceiling",
       baseRate: 400, requiresQuote: false
     },
     {
@@ -30,14 +30,14 @@
       baseRate: 0, requiresQuote: true
     },
     {
-      id: "electrical", name: "Installations — electrical", icon: "bolt",
-      description: "All electrical installations: sockets, lighting, switches and safe connections handled by a trusted technician.",
-      baseRate: 0, requiresQuote: true
-    },
-    {
       id: "general-maintenance", name: "General maintenance", icon: "tools",
       description: "The odd-jobs list: mounting, assembling, sealing, small repairs and general upkeep.",
       baseRate: 350, requiresQuote: false
+    },
+    {
+      id: "paving", name: "Paving", icon: "tools",
+      description: "Driveway Paving, Walkways & Garden Paths, Patio & Veranda Paving, Poolside & Courtyard Paving, Carport & Garage Floors.",
+      baseRate: 300, requiresQuote: false
     }
   ];
 
@@ -99,7 +99,7 @@
     }
     list.innerHTML = reviews.map(function (review) {
       var photos = (review.photos || []).map(function (file) {
-        return '<img src="/api/uploads/reviews/' + encodeURIComponent(file.split("/").pop()) + '" alt="Customer photo" loading="lazy">';
+        return '<img src="' + BC.apiUrl("/api/uploads/reviews/" + encodeURIComponent(file.split("/").pop())) + '" alt="Customer photo" loading="lazy">';
       }).join("");
       return '' +
         '<article class="review-card">' +
@@ -150,7 +150,7 @@
     }
     grid.innerHTML = items.map(function (item, index) {
       var file = String(item.filename || "").split("/").pop();
-      var src = "/api/uploads/portfolio/" + encodeURIComponent(file);
+      var src = BC.apiUrl("/api/uploads/portfolio/" + encodeURIComponent(file));
       var caption = item.caption || "Recent work by Bennie Cruzz";
       return '' +
         '<button type="button" class="work-card" data-work-src="' + src + '" data-work-caption="' + BC.escapeHtml(caption) + '" aria-label="View larger: ' + BC.escapeHtml(caption) + '">' +

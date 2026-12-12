@@ -29,7 +29,17 @@ node server.js
 
 Then browse to `http://<this-computer-ip>:4180`.
 
-> **XAMPP / Apache:** the project lives under `htdocs`, but Apache can only serve the static files. The API, database, booking, payments and owner portal all need Node. Always use the Node URL above for the real app.
+### Apache / XAMPP
+
+The public pages are also mirrored to the `htdocs` root, so **http://localhost/** opens the site:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\publish-htdocs.ps1
+```
+
+This copies the HTML pages and `assets/` to `C:\xampp\htdocs` and points the root `index.php` at `index.html`. The original XAMPP dashboard redirect is saved as `index.php.xampp-backup`, and the dashboard is always available at **http://localhost/dashboard/**.
+
+Apache still cannot run the API. The static copy talks to the Node server at **http://127.0.0.1:4180**, so keep `node server.js` running for booking, payments, customer accounts and the owner portal. The API automatically allows localhost and LAN origins. Owner logins are per browser origin, so sign in again at `http://localhost/admin.html` (the session from `http://127.0.0.1:4180` does not carry over).
 
 ### GitHub Pages dashboard with Render API
 
@@ -83,6 +93,7 @@ Every notification is written to the owner portal's **Messages** outbox even wit
 | `PORT` | `4180` | HTTP port |
 | `HOST` | `127.0.0.1` | Bind address (`0.0.0.0` for LAN) |
 | `PUBLIC_URL` | request host | Public base URL used in links and webhooks |
+| `CORS_ALLOWED_ORIGINS` | — | Extra comma-separated origins allowed to call the API (localhost/LAN origins are always allowed) |
 | `BENNIE_DB` | `data/bennie.db` | SQLite database path |
 | `PAYMENTS_PROVIDER` | `mock` | `mock` or `flutterwave` |
 | `FLW_SECRET_KEY` | — | Flutterwave secret key |
@@ -120,6 +131,7 @@ server/payments.js     mock + Flutterwave adapters
 server/notify.js       outbox + optional SMS/WhatsApp/email
 db/schema.sql          SQLite schema
 assets/                CSS, JavaScript, images (logo, hero)
+publish-htdocs.ps1     mirrors the public site to the Apache htdocs root
 *.html                 public pages + owner dashboard
 data/                  database and uploaded photos (not committed)
 ```

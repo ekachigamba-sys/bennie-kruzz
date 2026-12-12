@@ -182,6 +182,17 @@ function download(res, type, filename, body) {
   res.end(body);
 }
 
+function isLocalDevOrigin(value) {
+  try {
+    const host = new URL(value).hostname.toLowerCase();
+    return host === "localhost" || host === "127.0.0.1" || host === "::1" ||
+      /^10\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) || /\.local$/.test(host);
+  } catch (err) {
+    return false;
+  }
+}
+
 function allowApiOrigin(req, res) {
   const origin = req.headers.origin;
   if (!origin) return true;
@@ -194,7 +205,7 @@ function allowApiOrigin(req, res) {
   );
   const forwardedProto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim();
   const sameOrigin = req.headers.host && origin === forwardedProto + "://" + req.headers.host;
-  if (!sameOrigin && !allowedOrigins.has(origin)) return false;
+  if (!sameOrigin && !allowedOrigins.has(origin) && !isLocalDevOrigin(origin)) return false;
 
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE, OPTIONS");
